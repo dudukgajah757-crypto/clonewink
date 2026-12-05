@@ -18,6 +18,11 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas as DrawCanvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.sp
+import android.graphics.drawable.ColorDrawable
+import java.io.File
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -47,14 +52,38 @@ object T {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(ColorDrawable(0xFF111418.toInt()))
+        // Catat error ke file, lalu tampilkan di layar saat app dibuka lagi
+        val crashFile = File(filesDir, "crash.txt")
+        val lastCrash = if (crashFile.exists()) crashFile.readText() else null
+        Thread.setDefaultUncaughtExceptionHandler { _, e ->
+            crashFile.writeText(android.util.Log.getStackTraceString(e))
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = T.accent, onPrimary = T.onAccent,
                     background = T.bg, surface = T.surface, onSurface = T.text
                 )
-            ) { Screen() }
+            ) {
+                if (lastCrash != null) CrashView(lastCrash) { crashFile.delete(); recreate() }
+                else Screen()
+            }
         }
+    }
+}
+
+@Composable
+fun CrashView(text: String, onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(T.bg).statusBarsPadding().navigationBarsPadding()
+            .padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("App berhenti karena error. Screenshot layar ini dan kirim ke Claude.", color = T.text)
+        Button(onClick = onRetry) { Text("Hapus catatan dan coba lagi") }
+        Text(text.take(3000), color = T.muted, fontSize = 11.sp)
     }
 }
 
